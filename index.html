@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinema Seat Booking - Race Condition Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header Section */
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            animation: fadeIn 0.8s ease-in;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+            margin-bottom: 20px;
+        }
+
+        /* Info Box */
+        .info-box {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .info-box h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+
+        .info-box p {
+            line-height: 1.6;
+            margin-bottom: 10px;
+            color: #555;
+        }
+
+        .info-box strong {
+            color: #764ba2;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #333;
+        }
+
+        .status-dot.available {
+            background: #10b981;
+        }
+
+        .status-dot.booked {
+            background: #ef4444;
+        }
+
+        .status-text {
+            font-weight: 600;
+            color: #333;
+        }
+
+        /* Booking Section */
+        .booking-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            animation: fadeIn 1s ease-in;
+        }
+
+        .screen {
+            background: #333;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px 10px 50px 50px;
+            margin-bottom: 30px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        /* Seats Grid */
+        .seats-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        #tbl {
+            border-collapse: separate;
+            border-spacing: 15px;
+        }
+
+        #tbl td {
+            width: 70px;
+            height: 70px;
+            text-align: center;
+            vertical-align: middle;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 3px solid transparent;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        #tbl td.available {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+
+        #tbl td.available:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+            border-color: #059669;
+        }
+
+        #tbl td.booked {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            cursor: not-allowed;
+        }
+
+        #tbl td.booked:hover {
+            transform: scale(0.98);
+        }
+
+        /* Control Panel */
+        .control-panel {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e5e7eb;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* Toggle Education Section */
+        .toggle-education {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .toggle-btn {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        /* Education Content */
+        .education-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: none;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        .education-content.visible {
+            display: block;
+        }
+
+        .concept-box {
+            background: #f3f4f6;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .concept-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .concept-box p {
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .code-block {
+            background: #1f2937;
+            color: #10b981;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Alert Styling */
+        .custom-alert {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            z-index: 1000;
+            min-width: 300px;
+            text-align: center;
+            display: none;
+        }
+
+        .custom-alert.show {
+            display: block;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: translate(-50%, -50%) scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            display: none;
+        }
+
+        .alert-overlay.show {
+            display: block;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+
+            #tbl td {
+                width: 50px;
+                height: 50px;
+                font-size: 0.9em;
+            }
+
+            #tbl {
+                border-spacing: 10px;
+            }
+
+            .info-box, .booking-section, .education-content {
+                padding: 20px;
+            }
+        }
+
+        /* Loading State */
+        .loading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+
+        .spinner.show {
+            display: block;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>🎬 Cinema Seat Booking System</h1>
+            <p class="subtitle">Database Race Condition & Locking Demo</p>
+        </header>
+
+        <!-- Toggle Education Button -->
+        <div class="toggle-education">
+            <button class="toggle-btn" onclick="toggleEducation()">
+                📚 Show/Hide Learning Content
+            </button>
+        </div>
+
+        <!-- Education Content -->
+        <div class="education-content" id="educationContent">
+            <h2 style="color: #667eea; margin-bottom: 20px;">🎓 What You're Learning</h2>
+            
+            <div class="concept-box">
+                <h3>🔄 Race Condition Problem</h3>
+                <p>
+                    When two users try to book the same seat at the same millisecond, 
+                    both might see it as "available" and both proceed to book it. 
+                    This is called a <strong>race condition</strong> - and it leads to 
+                    <strong>double booking!</strong>
+                </p>
+            </div>
+
+            <div class="concept-box">
+                <h3>🔒 The Solution: SELECT...FOR UPDATE</h3>
+                <p>
+                    To prevent race conditions, we use <strong>exclusive locks</strong>. 
+                    When the first user checks if a seat is available, they also 
+                    <strong>lock</strong> that row in the database. The second user 
+                    must <strong>wait</strong> until the first user completes their booking.
+                </p>
+                <div class="code-block">
+SELECT * FROM seats WHERE id = 1 FOR UPDATE;
+-- 🔒 Exclusive lock acquired!
+-- Other users must wait...
+                </div>
+            </div>
+
+            <div class="concept-box">
+                <h3>📈📉 Two-Phase Locking</h3>
+                <p>
+                    <strong>Phase 1 (Growing):</strong> Acquire locks<br>
+                    <strong>Phase 2 (Shrinking):</strong> Release locks after COMMIT<br>
+                    <strong>Rule:</strong> Once you release a lock, you can't acquire new ones!
+                </p>
+            </div>
+
+            <div class="concept-box">
+                <h3>🧪 Try It Yourself!</h3>
+                <p>
+                    Check the backend code (<code>app.py</code>) and toggle 
+                    <code>USE_SELECT_FOR_UPDATE</code> to see the difference:
+                </p>
+                <p>
+                    <strong>False:</strong> Race condition possible (BUG) 💥<br>
+                    <strong>True:</strong> Protected with locks (FIX) ✅
+                </p>
+            </div>
+        </div>
+
+        <!-- Quick Info -->
+        <div class="info-box">
+            <h2>📋 How It Works</h2>
+            <p>
+                This is a <strong>live demonstration</strong> of database concurrency control. 
+                Each seat represents a row in the PostgreSQL database.
+            </p>
+            <p>
+                <strong>Try this:</strong> Open this page in <strong>two browser tabs</strong>, 
+                then click the same green seat in both tabs at the same time. With proper locking, 
+                only one booking will succeed!
+            </p>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-dot available"></div>
+                <span class="status-text">Available Seats</span>
+            </div>
+            <div class="status-item">
+                <div class="status-dot booked"></div>
+                <span class="status-text">Booked Seats</span>
+            </div>
+        </div>
+
+        <!-- Booking Section -->
+        <div class="booking-section">
+            <div class="screen">🎬 SCREEN 🎬</div>
+            
+            <div class="seats-container">
+                <table id="tbl"></table>
+            </div>
+
+            <div class="spinner" id="spinner"></div>
+
+            <div class="control-panel">
+                <button class="btn" onclick="resetSeats()">🔄 Reset All Seats</button>
+                <button class="btn" onclick="refreshSeats()">♻️ Refresh View</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Alert -->
+    <div class="alert-overlay" id="alertOverlay" onclick="closeAlert()"></div>
+    <div class="custom-alert" id="customAlert">
+        <h2 id="alertTitle">Notification</h2>
+        <p id="alertMessage">Message here</p>
+        <button class="btn" onclick="closeAlert()">OK</button>
+    </div>
+
+    <script>
+        // Toggle education content visibility
+        function toggleEducation() {
+            const content = document.getElementById('educationContent');
+            content.classList.toggle('visible');
+        }
+
+        // Show custom alert
+        function showAlert(title, message, isSuccess) {
+            const overlay = document.getElementById('alertOverlay');
+            const alert = document.getElementById('customAlert');
+            const alertTitle = document.getElementById('alertTitle');
+            const alertMessage = document.getElementById('alertMessage');
+
+            alertTitle.textContent = title;
+            alertTitle.style.color = isSuccess ? '#10b981' : '#ef4444';
+            alertMessage.textContent = message;
+
+            overlay.classList.add('show');
+            alert.classList.add('show');
+        }
+
+        // Close custom alert
+        function closeAlert() {
+            document.getElementById('alertOverlay').classList.remove('show');
+            document.getElementById('customAlert').classList.remove('show');
+        }
+
+        // Show loading spinner
+        function showSpinner(show) {
+            const spinner = document.getElementById('spinner');
+            const table = document.getElementById('tbl');
+            
+            if (show) {
+                spinner.classList.add('show');
+                table.classList.add('loading');
+            } else {
+                spinner.classList.remove('show');
+                table.classList.remove('loading');
+            }
+        }
+
+        // Load and display seats
+        async function loadSeats() {
+            showSpinner(true);
+            const tbl = document.getElementById("tbl");
+            tbl.innerHTML = ''; // Clear existing seats
+            
+            try {
+                const res = await fetch("/seats");
+                const resarray = await res.json();
+                const seats = resarray.sort((a, b) => a.id - b.id);
+                
+                let tr;
+                for (let i = 0; i < seats.length; i++) {
+                    if (i % 5 === 0) {
+                        tr = document.createElement("tr");
+                        tbl.appendChild(tr);
+                    }
+                    
+                    const td = document.createElement("td");
+                    td.textContent = seats[i].id;
+                    td.className = seats[i].isbooked ? 'booked' : 'available';
+                    td.title = seats[i].isbooked ? `Booked by: ${seats[i].name}` : 'Available - Click to book!';
+                    
+                    // Add click event for booking
+                    td.addEventListener("click", async (e) => {
+                        await bookSeat(e.target);
+                    });
+                    
+                    tr.appendChild(td);
+                }
+            } catch (ex) {
+                showAlert('Error', 'Failed to load seats: ' + ex, false);
+            } finally {
+                showSpinner(false);
+            }
+        }
+
+        // Book a seat
+        async function bookSeat(seatElement) {
+            if (seatElement.classList.contains('booked')) {
+                showAlert(
+                    '❌ Seat Unavailable', 
+                    `This seat is already booked by ${seatElement.title.replace('Booked by: ', '')}!`,
+                    false
+                );
+                return;
+            }
+
+            const seatId = seatElement.textContent;
+            const name = prompt("🎫 Enter your name to book Seat #" + seatId + ":");
+            
+            if (!name || name.trim() === '') {
+                return; // User cancelled
+            }
+
+            showSpinner(true);
+            
+            try {
+                const res = await fetch(`/${seatId}/${name.trim()}`, {
+                    method: "PUT"
+                });
+                const result = await res.json();
+                
+                if (result.error) {
+                    showAlert(
+                        '❌ Booking Failed',
+                        `Could not book Seat #${seatId}. ${result.error}`,
+                        false
+                    );
+                } else {
+                    showAlert(
+                        '✅ Booking Successful!',
+                        `Congratulations ${name}! Seat #${seatId} is now yours!`,
+                        true
+                    );
+                    // Refresh seats to show updated status
+                    await loadSeats();
+                }
+            } catch (ex) {
+                showAlert(
+                    '💥 Error',
+                    'An error occurred while booking: ' + ex,
+                    false
+                );
+            } finally {
+                showSpinner(false);
+            }
+        }
+
+        // Reset all seats
+        async function resetSeats() {
+            if (!confirm('🔄 Are you sure you want to reset ALL seats to available?')) {
+                return;
+            }
+
+            showSpinner(true);
+            
+            try {
+                const res = await fetch('/reset', {
+                    method: 'POST'
+                });
+                const result = await res.json();
+                
+                if (result.success) {
+                    showAlert(
+                        '✅ Reset Complete',
+                        'All seats have been reset to available!',
+                        true
+                    );
+                    await loadSeats();
+                } else {
+                    showAlert(
+                        '❌ Reset Failed',
+                        'Could not reset seats. Please try again.',
+                        false
+                    );
+                }
+            } catch (ex) {
+                showAlert(
+                    '💥 Error',
+                    'An error occurred during reset: ' + ex,
+                    false
+                );
+            } finally {
+                showSpinner(false);
+            }
+        }
+
+        // Refresh seats view
+        async function refreshSeats() {
+            await loadSeats();
+            showAlert(
+                '♻️ Refreshed',
+                'Seat status has been updated!',
+                true
+            );
+        }
+
+        // Load seats on page load
+        window.addEventListener('load', loadSeats);
+
+        // Auto-refresh every 5 seconds (optional - can be disabled)
+        // setInterval(loadSeats, 5000);
+    </script>
+</body>
+</html>
