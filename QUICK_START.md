@@ -1,180 +1,204 @@
-# 🚀 QUICK START GUIDE
+# Quick Start Guide
 
-Get up and running in 5 minutes!
+Get the cinema booking system running quickly.
 
-## Step 1: Install Requirements (30 seconds)
+## Prerequisites
+
+- Python 3.7+
+- PostgreSQL 12+
+- pip package manager
+
+## Installation
+
+### Step 1: Install Dependencies
 
 ```bash
 pip install Flask psycopg2-binary requests
 ```
 
-## Step 2: Start PostgreSQL
-
-Make sure PostgreSQL is running on your machine.
-
-**Mac:**
+Or use the requirements file:
 ```bash
-brew services start postgresql
+pip install -r requirements.txt
 ```
 
-**Linux:**
-```bash
-sudo systemctl start postgresql
+### Step 2: Configure Database
+
+Update database credentials in `setup_db.py` and `app.py`:
+
+```python
+DB_HOST = 'localhost'
+DB_PORT = 5432
+DB_USER = 'postgres'
+DB_PASSWORD = 'your_password'
+DB_NAME = 'booking_db'
 ```
 
-**Windows:**
-- Start PostgreSQL from Services or pgAdmin
-
-## Step 3: Setup Database (30 seconds)
+### Step 3: Initialize Database
 
 ```bash
 python setup_db.py
 ```
 
-If you get connection errors, edit the DB credentials in `setup_db.py`:
-```python
-DB_USER = 'postgres'
-DB_PASSWORD = 'your_password_here'  # Change this!
-```
+This creates the database, tables, and inserts 15 sample seats.
 
-## Step 4: Run the Application (10 seconds)
+### Step 4: Start Application
 
 ```bash
 python app.py
 ```
 
-## Step 5: Open Browser (10 seconds)
+### Step 5: Access Interface
 
-Go to: **http://localhost:8080**
+Navigate to: `http://localhost:8080`
 
-You'll see a beautiful, modern interface with:
-- 🎬 Cinema-themed design
-- 📚 Toggle-able learning content
-- 🟢 Green seats (available)
-- 🔴 Red seats (booked)
-- Smooth animations and effects!
+## Testing Race Conditions
 
----
+### Demonstrate the Problem
 
-## 🧪 Quick Test
+1. Edit `app.py` line 28:
+```python
+USE_SELECT_FOR_UPDATE = False
+```
 
-### See the BUG (Double Booking):
+2. Uncomment line 94 to add delay:
+```python
+import time
+time.sleep(2)
+```
 
-1. Edit `app.py`:
-   ```python
-   USE_SELECT_FOR_UPDATE = False  # Line 28
-   ```
+3. Restart server
 
-2. Uncomment line 94:
-   ```python
-   import time
-   time.sleep(2)
-   ```
+4. Open two browser tabs
 
-3. Restart: `python app.py`
-
-4. Open **two browser tabs**
-
-5. Click **same seat** in both tabs quickly
+5. Click the same seat in both tabs
 
 6. Enter different names
 
-7. **Result:** Both succeed! 💥 DOUBLE BOOKING!
+**Result:** Both bookings succeed (double booking occurs)
 
-### See the FIX:
+### Demonstrate the Solution
 
-1. Edit `app.py`:
-   ```python
-   USE_SELECT_FOR_UPDATE = True  # Line 28
-   ```
-
-2. Restart: `python app.py`
-
-3. Try the same test
-
-4. **Result:** One succeeds, one fails! ✅ NO DOUBLE BOOKING!
-
----
-
-## 🎯 Understanding the Fix
-
-**Before (WRONG):**
+1. Edit `app.py` line 28:
 ```python
-# Check if available
-SELECT * FROM seats WHERE id = 1 AND isbooked = 0
-# ⚠️ NO LOCK - Another user can check here too!
-
-# Update if available
-UPDATE seats SET isbooked = 1 WHERE id = 1
+USE_SELECT_FOR_UPDATE = True
 ```
 
-**After (RIGHT):**
-```python
-# Check AND lock in one step!
-SELECT * FROM seats WHERE id = 1 AND isbooked = 0 FOR UPDATE
-# 🔒 EXCLUSIVE LOCK - No one else can touch this row!
+2. Restart server
 
-# Now safe to update
-UPDATE seats SET isbooked = 1 WHERE id = 1
+3. Repeat the test
+
+**Result:** Only one booking succeeds
+
+## Automated Testing
+
+Run concurrent test suite:
+
+```bash
+python test_concurrent.py
 ```
 
----
+This simulates 10 users booking the same seat simultaneously.
 
-## 📁 Files Explained
+## Understanding the Fix
+
+### Without Locking (Bug)
+
+```sql
+SELECT * FROM seats WHERE id = 1 AND isbooked = 0;
+-- Other transactions can check here too
+UPDATE seats SET isbooked = 1 WHERE id = 1;
+```
+
+Multiple users see the seat as available and proceed to book.
+
+### With Locking (Fix)
+
+```sql
+SELECT * FROM seats WHERE id = 1 AND isbooked = 0 FOR UPDATE;
+-- Exclusive lock acquired - others must wait
+UPDATE seats SET isbooked = 1 WHERE id = 1;
+```
+
+First user acquires lock. Second user waits until first transaction completes.
+
+## Troubleshooting
+
+### PostgreSQL Connection Error
+
+Ensure PostgreSQL is running:
+
+```bash
+# macOS
+brew services start postgresql
+
+# Linux
+sudo systemctl start postgresql
+```
+
+### Authentication Failed
+
+Update credentials in both `setup_db.py` and `app.py`
+
+### Module Not Found
+
+Install required packages:
+
+```bash
+pip install Flask psycopg2-binary
+```
+
+### Port Already in Use
+
+Change port in `app.py`:
+
+```python
+app.run(host='0.0.0.0', port=8081, debug=True)
+```
+
+## Project Files
 
 | File | Purpose |
 |------|---------|
-| `app.py` | Flask web server |
-| `setup_db.py` | Database setup script |
-| `index.html` | Frontend UI |
+| `app.py` | Flask backend server |
+| `setup_db.py` | Database initialization |
+| `index.html` | Frontend interface |
 | `test_concurrent.py` | Automated tests |
+| `requirements.txt` | Dependencies |
 | `README.md` | Full documentation |
-| `ALTERNATIVE_APPROACH.py` | Alternative solution explanation |
 
----
+## Key Concepts
 
-## 🔧 Troubleshooting
+**Race Condition:** Multiple users accessing the same resource simultaneously without synchronization
 
-**"Connection refused"**
-→ PostgreSQL not running, start it!
+**SELECT FOR UPDATE:** Acquires exclusive lock on selected database rows
 
-**"Authentication failed"**
-→ Wrong password, update `app.py` and `setup_db.py`
+**Two-Phase Locking:** Acquire locks (growing phase), then release locks (shrinking phase)
 
-**"Database does not exist"**
-→ Run `python setup_db.py` first
+**Transaction:** Series of database operations treated as a single unit
 
-**Can't import Flask**
-→ Run `pip install Flask psycopg2-binary`
+## Quick Commands
 
----
+```bash
+# Setup
+python setup_db.py
 
-## 📚 Next Steps
+# Run server
+python app.py
 
-1. ✅ Get it running
-2. ✅ Test the race condition (USE_SELECT_FOR_UPDATE = False)
-3. ✅ Test the fix (USE_SELECT_FOR_UPDATE = True)
-4. 📖 Read `README.md` for detailed explanations
-5. 📖 Study `ALTERNATIVE_APPROACH.py` for advanced concepts
-6. 🧪 Run `python test_concurrent.py` for automated tests
+# Run tests
+python test_concurrent.py
 
----
+# Access application
+http://localhost:8080
+```
 
-## 💡 Key Takeaways
+## Next Steps
 
-1. **Race conditions** happen when multiple users access the same data simultaneously
-2. **SELECT...FOR UPDATE** acquires an exclusive lock
-3. **Two-Phase Locking**: Acquire locks, then release locks (never mix!)
-4. **Transactions** ensure atomicity (all-or-nothing)
+1. Review `README.md` for detailed explanations
+2. Examine locking implementation in `app.py`
+3. Run automated tests
+4. Experiment with toggling `USE_SELECT_FOR_UPDATE`
 
----
+## Support
 
-## 🎓 Learning Tip
-
-Don't just make it work - understand **WHY** it works!
-
-Try changing things and see what breaks. That's how you learn!
-
----
-
-**Questions?** Check the full `README.md` or review the lecture transcripts!
+For detailed information, refer to `README.md`
